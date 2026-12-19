@@ -68,7 +68,10 @@ class Utils {
                 if(res.statusCode!='200') {
                     return reject("Metadata non trovato alla URL indicata");
                 }
-            })
+            }).on("error", (err) => {
+                // without a listener an unreachable host would crash the server
+                reject("Impossibile scaricare il metadata dalla URL indicata: " + err.message);
+            });
 
             const file_name = url.parse(src).pathname.split('/').pop();
             const file_extention = path.extname(file_name);
