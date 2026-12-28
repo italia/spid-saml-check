@@ -53,6 +53,13 @@ class TestSuite {
         let template = fs.readFileSync(testcase.path, "utf8");
         let attributesNameFormat = (testcase.attributesNameFormat!=null)? testcase.attributesNameFormat:true;
         let params = [];
+
+        // SessionIndex must be present only for SPID level 1
+        // https://github.com/italia/spid-saml-check/issues/215
+        let authnContextClassRef = this.getActualParam("AuthnContextClassRef", userParams, testsuite.response, testcase.response, defaultParams);
+        if(authnContextClassRef=="https://www.spid.gov.it/SpidL2" || authnContextClassRef=="https://www.spid.gov.it/SpidL3") {
+            template = template.replace(/\s+SessionIndex="{{SessionIndex}}"/g, "");
+        }
         
         let compiled = template;
 
