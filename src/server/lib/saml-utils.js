@@ -530,7 +530,7 @@ class MetadataParser {
         let contactPerson = this.getSPIDContactPerson();
 
         let assertLength = (contactPerson.length==1);
-        let assertOperator = (contactPerson[0].entityType=="spid:aggregator");
+        let assertOperator = assertLength && (contactPerson[0].entityType=="spid:aggregator");
         
         return assertLength && assertOperator;
     }
