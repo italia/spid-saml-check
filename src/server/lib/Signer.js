@@ -6,6 +6,7 @@ const SIGN_MODE = {
     SIGN_RESPONSE_ASSERTION: 2,
     GET_SIGNATURE: 3,
     SIGN_METADATA: 4,
+    SIGN_LOGOUT_RESPONSE: 5,
 }
 
 
@@ -34,6 +35,9 @@ class Signer {
                 break;            
             case SIGN_MODE.SIGN_METADATA: 
                 signed = this.singleSign(xml, "EntityDescriptor")
+                break;
+            case SIGN_MODE.SIGN_LOGOUT_RESPONSE: 
+                signed = this.singleSign(xml, "LogoutResponse"); 
                 break;
         }
         return signed;

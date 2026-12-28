@@ -21,6 +21,7 @@ const PayloadDecoder = require("./lib/saml-utils").PayloadDecoder;
 const MetadataParser = require("./lib/saml-utils").MetadataParser;
 const RequestParser = require("./lib/saml-utils").RequestParser;
 const IdP = require("./lib/saml-utils").IdP;
+const BINDING = require("./lib/saml-utils").BINDING;
 const Signer = require("./lib/Signer").Signer;
 const SIGN_MODE = require("./lib/Signer").SIGN_MODE;
 
@@ -160,7 +161,7 @@ var sendLogoutResponse = async function(req, res) {
 
         let requestedAttributes = [];
         let serviceProviderEntityId = "";
-        let singleLogoutServiceURL = [];
+        let singleLogoutService = {};
 
         let isMetadataLoaded = (req.session.metadata!=null && req.session.metadata.xml!=null);
 
@@ -168,7 +169,7 @@ var sendLogoutResponse = async function(req, res) {
             let requestParser = new RequestParser(req.session.request.xml);
             let metadataParser = new MetadataParser(req.session.metadata.xml);
             serviceProviderEntityId = metadataParser.getServiceProviderEntityId();
-            singleLogoutServiceURL = metadataParser.getSingleLogoutServiceURL();
+            singleLogoutService = metadataParser.getSingleLogoutService();
 
         } else {
             requestedAttributes = true;
@@ -178,7 +179,7 @@ var sendLogoutResponse = async function(req, res) {
         let defaults = []; // clone array
         defaults = Utility.defaultParam(defaults, "ResponseID", Utility.getUUID());
         defaults = Utility.defaultParam(defaults, "IssueInstant", Utility.getInstant());
-        defaults = Utility.defaultParam(defaults, "Destination", singleLogoutServiceURL[0]);
+        defaults = Utility.defaultParam(defaults, "Destination", singleLogoutService.location);
         defaults = Utility.defaultParam(defaults, "AuthnRequestID", authnRequestID);
         defaults = Utility.defaultParam(defaults, "NameQualifier", config_idp.entityID);
         defaults = Utility.defaultParam(defaults, "Issuer", config_idp.entityID);
@@ -197,6 +198,22 @@ var sendLogoutResponse = async function(req, res) {
         // defaults
         sign_response = logoutResponse.sign_response;
 
+        if(singleLogoutService.binding==BINDING.POST) {
+            if(sign_response) {
+                let signer = new Signer(sign_credentials);
+                SAMLResponse = signer.sign(SAMLResponse, SIGN_MODE.SIGN_LOGOUT_RESPONSE);
+            }
+
+            req.session.destroy();
+
+            return res.render("demo_response_error.handlebars", {
+                message: "Ritorno al Service Provider",
+                destination: singleLogoutService.location,
+                relayState: relayState,
+                samlResponse: Buffer.from(SAMLResponse, "utf8").toString("base64")
+            });
+        }
+
         if(sign_response) {
             let mode = SIGN_MODE.GET_SIGNATURE;
             let logoutResponsePayload = idp.getLogoutResponsePayload(SAMLResponse, relayState, sigAlg);
@@ -206,7 +223,7 @@ var sendLogoutResponse = async function(req, res) {
 
         req.session.destroy();
 
-        let url = singleLogoutServiceURL[0];
+        let url = singleLogoutService.location;
         let logoutURL = idp.getLogoutResponseURL(url, SAMLResponse, sigAlg, signature, relayState);
         res.redirect(logoutURL);
 

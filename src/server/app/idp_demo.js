@@ -4,6 +4,7 @@ const util = require('util');
 const Utility = require("../lib/utils");
 const moment = require("moment");
 const IdP = require("../lib/saml-utils").IdP;
+const BINDING = require("../lib/saml-utils").BINDING;
 const PayloadDecoder = require("../lib/saml-utils").PayloadDecoder;
 const RequestParser = require("../lib/saml-utils").RequestParser;
 const MetadataParser = require("../lib/saml-utils").MetadataParser;
@@ -726,16 +727,16 @@ module.exports = function(app, checkAuthorisation, getEntityDir, sendLogoutRespo
 
         let requestedAttributes = [];
         let serviceProviderEntityId = "";
-        let singleLogoutServiceURL = [];
+        let singleLogoutService = {};
 
         serviceProviderEntityId = metadataParser.getServiceProviderEntityId();
-        singleLogoutServiceURL = metadataParser.getSingleLogoutServiceURL();
+        singleLogoutService = metadataParser.getSingleLogoutService();
 
         // defaults
         let defaults = []; // clone array
         defaults = Utility.defaultParam(defaults, "ResponseID", Utility.getUUID());
         defaults = Utility.defaultParam(defaults, "IssueInstant", Utility.getInstant());
-        defaults = Utility.defaultParam(defaults, "Destination", singleLogoutServiceURL[0]);
+        defaults = Utility.defaultParam(defaults, "Destination", singleLogoutService.location);
         defaults = Utility.defaultParam(defaults, "AuthnRequestID", authnRequestID);
         defaults = Utility.defaultParam(defaults, "NameQualifier", config_demo.entityID);
         defaults = Utility.defaultParam(defaults, "Issuer", config_demo.entityID);
@@ -753,6 +754,20 @@ module.exports = function(app, checkAuthorisation, getEntityDir, sendLogoutRespo
         // defaults
         sign_response = logoutResponse.sign_response;
 
+        if(singleLogoutService.binding==BINDING.POST) {
+            if(sign_response) {
+                let signer = new Signer(sign_credentials);
+                SAMLResponse = signer.sign(SAMLResponse, SIGN_MODE.SIGN_LOGOUT_RESPONSE);
+            }
+
+            return res.render("demo_response_error.handlebars", {
+                message: "Ritorno al Service Provider",
+                destination: singleLogoutService.location,
+                relayState: relayState,
+                samlResponse: Buffer.from(SAMLResponse, "utf8").toString("base64")
+            });
+        }
+
         if(sign_response) {
             let mode = SIGN_MODE.GET_SIGNATURE;
             let logoutResponsePayload = idp.getLogoutResponsePayload(SAMLResponse, relayState, sigAlg);
@@ -760,7 +775,7 @@ module.exports = function(app, checkAuthorisation, getEntityDir, sendLogoutRespo
             signature = signer.sign(logoutResponsePayload, mode);
         }
 
-        let url = singleLogoutServiceURL[0];
+        let url = singleLogoutService.location;
         let logoutURL = idp.getLogoutResponseURL(url, SAMLResponse, sigAlg, signature, relayState);
         res.redirect(logoutURL);
 
