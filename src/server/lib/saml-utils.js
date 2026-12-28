@@ -19,6 +19,11 @@ const select = xpath.useNamespaces({
 });
 
 
+const BINDING = {
+    POST: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
+    REDIRECT: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+}
+
 
 class TestSuite {
 
@@ -296,15 +301,19 @@ class MetadataParser {
         return assertionConsumerServiceURL;
     }
 
-    getSingleLogoutServiceURL() {
-        let singleLogoutServiceURL = [];
+    // get the first SingleLogoutService reachable through the browser
+    getSingleLogoutService() {
+        let singleLogoutServices = [];
         let doc = new DOMParser().parseFromString(this.metadata.xml);
         let slo = select("//md:EntityDescriptor/md:SPSSODescriptor/md:SingleLogoutService", doc);
         for(let i in slo) {
-            let sloLocation = slo[i].getAttribute("Location");
-            singleLogoutServiceURL.push(sloLocation);
+            singleLogoutServices.push({
+                binding: slo[i].getAttribute("Binding"),
+                location: slo[i].getAttribute("Location")
+            });
         }
-        return singleLogoutServiceURL;
+        let frontChannel = singleLogoutServices.filter((s)=> { return (s.binding==BINDING.POST || s.binding==BINDING.REDIRECT) });
+        return frontChannel[0] || singleLogoutServices[0] || {};
     }
 
     getAttributeConsumingService(index) {
@@ -747,3 +756,4 @@ module.exports.MetadataParser = MetadataParser;
 module.exports.RequestParser = RequestParser;
 module.exports.PayloadDecoder = PayloadDecoder;
 module.exports.IdP = IdP;
+module.exports.BINDING = BINDING;
